@@ -324,8 +324,15 @@ function updateHud() {
 }
 
 function setActiveNav(name) {
+  document.body.dataset.nav = name || 'focus';
   $$('#siteNav a').forEach(link => {
     link.classList.toggle('active', link.dataset.nav === name);
+  });
+  $$('#mobileTabbar a').forEach(link => {
+    const active = link.dataset.tab === name;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
   });
 }
 
@@ -338,6 +345,7 @@ function route() {
   if (timerId) { clearInterval(timerId); timerId = null; }
   state.readMatch = null;
   const hash = location.hash || '#/';
+  if (hash !== '#fixtures') window.scrollTo(0, 0);
   updateHud();
 
   if (hash === '#fixtures') {
@@ -588,6 +596,10 @@ function renderRead(id) {
         </div>
         ${glossaryRail(match)}
       </div>
+      <div class="mobile-read-bar">
+        <div class="mrb-meta"><b>${questionCount} 道题</b><span>${esc(match.minutes)} · +${match.xp} XP</span></div>
+        <a class="btn btn-primary" href="#/match/${esc(match.id)}">开始比赛 <span class="arrow">→</span></a>
+      </div>
     </div>`;
   updateHud();
 }
@@ -639,7 +651,7 @@ function renderMatchShell() {
     <div class="wrap match-wrap">
       <div class="match-topbar">
         <button class="quit-btn" type="button" id="quitMatch">← 退出比赛</button>
-        <span class="mt-label">FULL TIME · ${total} QUESTIONS · 3 LIVES</span>
+        <span class="mt-label">KICK-OFF · ${total} QUESTIONS · 3 LIVES</span>
       </div>
 
       <div class="match-scoreboard">
@@ -844,6 +856,10 @@ function showQuestion() {
   updateScoreboard();
   updatePitch();
   startTimer();
+  if (quiz.index > 0 && window.matchMedia('(max-width: 640px)').matches) {
+    const card = $('#qCard');
+    if (card) setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+  }
 }
 
 function nextQuestion() {
@@ -949,6 +965,9 @@ function showFeedback(quiz, question, isCorrect, timedOut, gained) {
         <button class="fb-next" type="button">${isLast ? '查看结果 →' : '下一题 →'}</button>
       </div>
     </div>`;
+  if (window.matchMedia('(max-width: 640px)').matches) {
+    setTimeout(() => slot.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+  }
 }
 
 function finishMatch() {
@@ -1177,7 +1196,9 @@ function renderWords() {
           <span class="s-icon">⌕</span>
           <input id="wordSearch" type="search" placeholder="搜索英文或中文释义…" autocomplete="off" />
         </div>
-        ${filters.map(filter => `<button class="filter-chip ${filter.id === state.wordsFilter ? 'active' : ''}" type="button" data-filter="${filter.id}">${filter.label}</button>`).join('')}
+        <div class="filter-row">
+          ${filters.map(filter => `<button class="filter-chip ${filter.id === state.wordsFilter ? 'active' : ''}" type="button" data-filter="${filter.id}">${filter.label}</button>`).join('')}
+        </div>
       </div>
       <div class="words-grid" id="wordGrid"></div>
     </div>`;
@@ -1216,7 +1237,7 @@ function renderWordGrid() {
   grid.innerHTML = list.map(entry => {
     const got = progress.learned.includes(entry.word.toLowerCase());
     return `
-      <div class="word-card">
+      <div class="word-card" data-word="${esc(entry.word)}">
         <div class="wc-top">
           <div class="wc-word">${esc(entry.word)}</div>
           <span class="wc-pos">${esc(entry.pos || '')}</span>
@@ -1355,15 +1376,23 @@ function analyzeImport() {
   const preview = $('#importPreview');
   if (!preview) return;
 
+  const revealPreview = () => {
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      const target = preview.closest('.panel') || preview;
+      setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    }
+  };
   if (body.length < 60) {
     preview.innerHTML = '<div class="preview-empty">正文太短了。粘贴至少 60 个字符的英文新闻（建议 80–250 词），再点“分析词汇”。</div>';
     state.importAnalysis = null;
+    revealPreview();
     return;
   }
   const detected = detectVocabulary(body);
   if (detected.length < 3) {
     preview.innerHTML = `<div class="preview-empty">只找到 ${detected.length} 个核心词，出不了完整的一场比赛。<br>换一段更完整的比赛战报或转会新闻试试（最好包含 striker、midfielder、victory 这类词）。</div>`;
     state.importAnalysis = null;
+    revealPreview();
     return;
   }
   const questions = buildImportQuestions(detected);
@@ -1381,6 +1410,7 @@ function analyzeImport() {
     </div>
     <p class="import-status">发现 ${detected.length} 个核心词 · 可生成 ${questions.length} 道题 · 约 5 分钟</p>
     <button class="btn btn-dark" type="button" id="generateMatch" style="width:100%">生成训练赛 <span class="arrow">→</span></button>`;
+  revealPreview();
 }
 
 function createCustomMatch() {
@@ -1505,6 +1535,11 @@ function bindGlobalEvents() {
       openWordByWord(gloss.dataset.word);
       return;
     }
+    const card = event.target.closest('.word-card');
+    if (card && card.dataset.word) {
+      openWordByWord(card.dataset.word);
+      return;
+    }
     if (event.target.closest('[data-close-sheet]')) {
       closeSheet();
       return;
@@ -1523,6 +1558,8 @@ function bindGlobalEvents() {
     }
     const brand = event.target.closest('.brand');
     if (brand && location.hash === '#/') window.scrollTo({ top: 0, behavior: 'smooth' });
+    const tab = event.target.closest('.mobile-tabbar a');
+    if (tab && tab.getAttribute('href') === location.hash) window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   document.addEventListener('keydown', event => {
