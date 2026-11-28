@@ -1428,6 +1428,7 @@ html { -webkit-tap-highlight-color: transparent; }
 #fixtures { scroll-margin-top: 84px; }
 
 @media (max-width: 640px) {
+  body { overflow-x: clip; }
   .wrap { width: calc(100% - 24px); }
   .ticker { display: none; }
   #fixtures { scroll-margin-top: 64px; }
