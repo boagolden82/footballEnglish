@@ -21,7 +21,7 @@ let timerId = null;
 let audioCtx = null;
 
 function defaultProgress() {
-  return { xp: 0, streak: 0, lastPlayed: '', matches: {}, learned: [], badges: [], muted: false };
+  return { xp: 0, streak: 0, lastPlayed: '', matches: {}, learned: [], badges: [], skills: {}, muted: false };
 }
 
 function loadProgress() {
@@ -32,7 +32,8 @@ function loadProgress() {
     return Object.assign(defaultProgress(), data, {
       matches: data.matches || {},
       learned: Array.isArray(data.learned) ? data.learned : [],
-      badges: Array.isArray(data.badges) ? data.badges : []
+      badges: Array.isArray(data.badges) ? data.badges : [],
+      skills: data.skills && typeof data.skills === 'object' ? data.skills : {}
     });
   } catch (err) {
     return defaultProgress();
@@ -127,6 +128,86 @@ function allGlossaryUnique() {
 function getMatch(id) {
   if (id === 'custom') return state.customMatch;
   return MATCHES.find(match => match.id === id) || null;
+}
+
+function knowledgePoint(id) {
+  return KNOWLEDGE_POINTS[id] || null;
+}
+
+function matchKnowledge(match) {
+  if (!match) return [];
+  return (match.knowledge || []).map(knowledgePoint).filter(Boolean);
+}
+
+function matchJunior(match) {
+  return match ? knowledgePoint(match.junior) : null;
+}
+
+function knowledgeUnit(point) {
+  if (!point) return null;
+  if (point.level === 'junior') {
+    return { code: `J${point.grade}`, stage: '初中衔接', book: point.book, title: point.unitTitle, zh: point.unitZh };
+  }
+  return CURRICULUM_UNITS[point.unit] || null;
+}
+
+function domainClass(domain) {
+  return { '词汇': 'vocab', '语法': 'grammar', '读写': 'reading', '日常表达': 'speaking', '语音': 'phonics' }[domain] || 'other';
+}
+
+function skillStat(id) {
+  const raw = (progress.skills || {})[id] || { seen: 0, correct: 0 };
+  const seen = raw.seen || 0;
+  const correct = raw.correct || 0;
+  return { seen, correct, pct: seen ? Math.round((correct / seen) * 100) : 0 };
+}
+
+function skillStatus(id) {
+  const stat = skillStat(id);
+  if (!stat.seen) return { key: 'new', label: '未练', stat };
+  const point = knowledgePoint(id);
+  const minSeen = point && point.level === 'junior' ? 1 : 2;
+  if (stat.seen >= minSeen && stat.pct >= 80) return { key: 'mastered', label: '已掌握', stat };
+  return { key: 'practising', label: '练习中', stat };
+}
+
+function recordSkill(id, isCorrect) {
+  if (!id) return;
+  if (!progress.skills) progress.skills = {};
+  const raw = progress.skills[id] || { seen: 0, correct: 0 };
+  raw.seen = (raw.seen || 0) + 1;
+  if (isCorrect) raw.correct = (raw.correct || 0) + 1;
+  raw.last = dayKey();
+  progress.skills[id] = raw;
+}
+
+function highSchoolPoints() {
+  return Object.values(KNOWLEDGE_POINTS).filter(point => point.level === 'hs');
+}
+
+function juniorPoints() {
+  return Object.values(KNOWLEDGE_POINTS).filter(point => point.level === 'junior');
+}
+
+function practicedHighSchoolCount() {
+  return highSchoolPoints().filter(point => skillStat(point.id).seen > 0).length;
+}
+
+function masteredHighSchoolCount() {
+  return highSchoolPoints().filter(point => skillStatus(point.id).key === 'mastered').length;
+}
+
+function knowledgeSummary(match) {
+  return {
+    hs: matchKnowledge(match).map(point => Object.assign({}, point, { status: skillStatus(point.id) })),
+    junior: matchJunior(match) ? Object.assign({}, matchJunior(match), { status: skillStatus(matchJunior(match).id) }) : null
+  };
+}
+
+function skillChip(point, extra) {
+  if (!point) return '';
+  const cls = point.level === 'junior' ? 'junior' : domainClass(point.domain);
+  return `<button type="button" class="skill-chip ${cls}${extra ? ' ' + extra : ''}" data-skill="${esc(point.id)}"><span>${esc(point.domain)}</span>${esc(point.name)}</button>`;
 }
 
 function findEntry(word) {
@@ -270,6 +351,45 @@ function openWordSheet(entry) {
   document.body.style.overflow = 'hidden';
 }
 
+function openSkillSheet(id) {
+  const point = knowledgePoint(id);
+  if (!point) return;
+  const sheet = $('#wordSheet');
+  const unit = knowledgeUnit(point);
+  const status = skillStatus(id);
+  const related = MATCHES.find(match => (match.knowledge || []).includes(id) || match.junior === id);
+  const statusText = status.key === 'new'
+    ? '还没练过。去对应比赛，把这道知识踢进脑子。'
+    : `已练 ${status.stat.seen} 题 · 答对 ${status.stat.correct} 题 · 正确率 ${status.stat.pct}%`;
+  sheet.innerHTML = `
+    <div class="sheet-card skill-sheet" role="document">
+      <div class="sheet-head">
+        <span class="sh-label">KNOWLEDGE POINT · 知识卡</span>
+        <button class="sheet-close" type="button" data-close-sheet aria-label="关闭">✕</button>
+      </div>
+      <div class="skill-kicker">${esc(unit.stage)} · ${esc(unit.book)} · ${esc(unit.title)}</div>
+      <div class="sheet-word skill-name" id="wordSheetTitle">${esc(point.name)}</div>
+      <div class="sheet-meta">
+        <span class="sheet-pos">${esc(point.domain)}</span>
+        <span>${esc(point.id)}</span>
+        <span>课标 ${esc(point.standard)}</span>
+      </div>
+      <div class="skill-desc">${esc(point.desc)}</div>
+      <div class="skill-mastery">
+        <b>掌握标准 / MASTERY</b>
+        <ul>${point.mastery.map(item => `<li>${esc(item)}</li>`).join('')}</ul>
+      </div>
+      <div class="skill-status ${status.key}"><span>${esc(status.label)}</span>${esc(statusText)}</div>
+      <div class="sheet-actions">
+        ${related ? `<a class="btn btn-primary btn-small" href="#/read/${esc(related.id)}" data-close-sheet>去对应比赛 →</a>` : ''}
+        <button class="btn btn-small" type="button" data-close-sheet>继续看知识地图</button>
+      </div>
+      <div class="sheet-tip">新闻只是语料。先知道这个知识点考什么、怎么算掌握，再去读和练。</div>
+    </div>`;
+  sheet.hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
 function closeSheet() {
   const sheet = $('#wordSheet');
   if (!sheet) return;
@@ -372,6 +492,11 @@ function route() {
     setActiveNav('');
     return;
   }
+  if (hash === '#/skills') {
+    renderSkills();
+    setActiveNav('skills');
+    return;
+  }
   if (hash === '#/words') {
     renderWords();
     setActiveNav('words');
@@ -394,21 +519,22 @@ function fixtureCard(match, index) {
   const record = progress.matches[match.id];
   const stars = record ? record.bestStars || 0 : 0;
   const starMarkup = [1, 2, 3].map(n => `<span class="${n <= stars ? '' : 'off'}">★</span>`).join('');
-  const words = match.glossary.slice(0, 3).map(entry => `<span class="chip">${esc(entry.word)}</span>`).join('');
-  const extra = match.glossary.length > 3 ? `<span class="chip">+${match.glossary.length - 3}</span>` : '';
+  const unit = CURRICULUM_UNITS[match.unit] || {};
+  const skills = matchKnowledge(match).map(point => skillChip(point)).join('');
+  const junior = matchJunior(match) ? `<span class="skill-chip junior"><span>初中</span>${esc(matchJunior(match).name)}</span>` : '';
   const best = record && record.bestPoints ? `<span class="fixture-best">✓ CLEARED · BEST <b>${record.bestPoints}</b></span>` : '';
   return `
     <article class="fixture ${locked ? 'locked' : ''}">
       <div class="fixture-top">
-        <span>MATCHDAY ${esc(match.day)} / ${esc(match.tag)}</span>
+        <span>MATCHDAY ${esc(match.day)} / ${esc(unit.code || '')}</span>
         <span class="stars" aria-label="难度">${starMarkup}</span>
       </div>
       <h3 class="fixture-title">${esc(match.title)}</h3>
-      <div class="fixture-zh">${esc(match.titleZh)}</div>
+      <div class="fixture-zh">${esc(match.titleZh)} · ${esc(unit.zh || '')}</div>
       <p class="fixture-deck">${esc(match.deck)}</p>
-      <div class="fixture-words">${words}${extra}</div>
+      <div class="fixture-words">${skills}${junior}</div>
       <div class="fixture-foot">
-        <span class="fixture-meta">${match.questions.length} 题<br>${esc(match.minutes)} · +${match.xp} XP</span>
+        <span class="fixture-meta">${match.questions.length} 题 · 3 个高中目标<br>${esc(match.minutes)} · +${match.xp} XP</span>
         ${best}
         ${locked
           ? '<button class="btn btn-small" type="button" disabled>未解锁</button>'
@@ -438,6 +564,24 @@ function customFixtureCard() {
     </article>`;
 }
 
+function curriculumBand() {
+  const units = MATCHES.map(match => {
+    const unit = CURRICULUM_UNITS[match.unit];
+    if (!unit) return '';
+    return `<a class="cb-unit" href="#/read/${esc(match.id)}"><span>${esc(unit.code)}</span><b>${esc(unit.zh)}</b></a>`;
+  }).join('');
+  return `
+    <section class="curriculum-band" aria-label="本季知识地图">
+      <div class="cb-copy">
+        <span class="cb-kicker">SEASON MAP · 高中英语知识图谱</span>
+        <h2>先学知识，再读新闻。</h2>
+        <p>6 场新闻赛覆盖 18 个高中知识目标，每个目标都来自高中英语教材单元；另有 6 个初中语法点做衔接。已练 <b>${practicedHighSchoolCount()}</b> / 18。</p>
+        <div class="cb-units">${units}</div>
+      </div>
+      <a class="btn btn-dark" href="#/skills">打开知识地图 <span class="arrow">→</span></a>
+    </section>`;
+}
+
 function renderHome() {
   const rank = rankInfo(progress.xp);
   const bank = allGlossaryUnique();
@@ -450,12 +594,12 @@ function renderHome() {
       <div class="hero-copy">
         <div class="eyebrow"><span class="dot"></span>SEASON 2026 · 高中英语 · 新闻即教材</div>
         <h1>读懂<span class="hl">足球</span>，<br><span class="outline">踢好英语</span>。</h1>
-        <p class="lede">把足球头条变成一场 90 分钟的语言比赛：读新闻、抢词汇、连击得分。像踢球一样背单词，像看球一样学英语。</p>
+        <p class="lede">把足球头条变成高中英语训练场：每场锁定 3 个高中知识目标，用新闻语料练词汇、语法和阅读。像踢球一样，把知识练成本能。</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#fixtures">今日开球 <span class="arrow">→</span></a>
-          <a class="btn" href="#/words">先逛词库</a>
+          <a class="btn" href="#/skills">先看知识地图</a>
         </div>
-        <p class="hero-note">6 场新闻赛 · 48 道题 · 语音朗读 · 进度自动保存</p>
+        <p class="hero-note">6 场新闻赛 · 18 个高中知识目标 · 6 个初中衔接点 · 进度自动保存</p>
       </div>
       <div class="hero-art">
         <div class="programme">
@@ -492,9 +636,9 @@ function renderHome() {
         <span class="sb-sub">连续完成比赛</span>
       </div>
       <div class="sb-cell">
-        <span class="sb-label">WORD BANK</span>
-        <span class="sb-value">${progress.learned.length}<small>词</small></span>
-        <span class="sb-sub">已收集核心词汇</span>
+        <span class="sb-label">SKILLS / 知识</span>
+        <span class="sb-value">${practicedHighSchoolCount()}<small>/18</small></span>
+        <span class="sb-sub">已练高中知识目标</span>
       </div>
       <div class="sb-cell">
         <span class="sb-label">RANK / 段位</span>
@@ -504,11 +648,13 @@ function renderHome() {
       </div>
     </section>
 
+    ${curriculumBand()}
+
     <section id="fixtures">
       <div class="section-head">
         <span class="sec-no">01</span>
         <h2>FIXTURES<span>赛程</span></h2>
-        <p>每场新闻 = 8 道题。上一场至少拿到 1 星，就能解锁下一场。答错 3 次会被提前换下。</p>
+        <p>每场新闻 = 3 个高中知识目标 + 1 个初中衔接点 + 8 道题。新闻只是语料，先把知识踢进脑子。上一场至少拿到 1 星，就能解锁下一场。</p>
       </div>
       <div class="fixtures-grid">
         ${cards}
@@ -519,18 +665,18 @@ function renderHome() {
     <section class="how">
       <div class="how-item">
         <div class="how-num">01</div>
-        <h3>READ THE NEWS / 读新闻</h3>
-        <p>先通读一篇足球头条。点亮的词汇可以点开看释义、听发音，把生词放回句子里理解。</p>
+        <h3>CHECK THE TARGET / 看目标</h3>
+        <p>每场先看 3 个高中知识目标和 1 个初中衔接点。点开知识卡，能看到课标条目和掌握标准。</p>
       </div>
       <div class="how-item">
         <div class="how-num">02</div>
-        <h3>PLAY THE MATCH / 打比赛</h3>
-        <p>8 道题，每题 25 秒。答对就带球推进，连击有加分；答错会掉一条命，像吃黄牌一样。</p>
+        <h3>READ FOR LANGUAGE / 读语料</h3>
+        <p>新闻是语料，不是考试重点。带着目标词和句型去读，点高亮词查释义、听发音。</p>
       </div>
       <div class="how-item">
         <div class="how-num">03</div>
-        <h3>COLLECT THE WORDS / 收词汇</h3>
-        <p>比赛里答对的词会自动进入词库。攒够 20 个词解锁成就，段位也会一路升上去。</p>
+        <h3>PLAY TO MASTER / 练到掌握</h3>
+        <p>8 道题都标注对应知识点。答完看知识提示，结算页会记录每个目标是“练习中”还是“已掌握”。</p>
       </div>
     </section>
   </div>`;
@@ -562,21 +708,40 @@ function glossaryRail(match) {
     </aside>`;
 }
 
+function knowledgeBrief(match) {
+  const unit = CURRICULUM_UNITS[match.unit];
+  if (!unit) return '';
+  const junior = matchJunior(match);
+  return `
+    <section class="knowledge-brief">
+      <div class="kb-top"><span class="kb-label">本场知识目标 / TARGETS</span><a href="#/skills">知识地图 →</a></div>
+      <div class="kb-unit"><span>${esc(unit.code)}</span><b>${esc(unit.title)}</b>${esc(unit.zh)} · ${esc(unit.stage)} · ${esc(unit.book)}</div>
+      <div class="kb-chips">
+        ${matchKnowledge(match).map(point => skillChip(point)).join('')}
+        ${junior ? `<button type="button" class="skill-chip junior" data-skill="${esc(junior.id)}"><span>初中</span>${esc(junior.book)} · ${esc(junior.name)}</button>` : ''}
+      </div>
+      <p class="kb-focus">${esc(match.focus)}。<span>新闻只是语料，题目会直接检查这些知识。</span></p>
+    </section>`;
+}
+
 function renderRead(id) {
   const match = getMatch(id);
   if (!match) { navigate('#/'); return; }
   state.readMatch = match;
   const paragraphs = match.paragraphs.map(p => `<p>${highlightGlossary(p, match.glossary)}</p>`).join('');
   const questionCount = match.questions.length;
+  const hasTargets = matchKnowledge(match).length > 0;
+  const targetLine = hasTargets ? '3 个高中目标 + 1 个初中衔接' : '自定义新闻 · 自动出题';
   $('#app').innerHTML = `
     <div class="wrap subpage">
       <a class="back-link" href="#/">← 返回赛程</a>
+      ${knowledgeBrief(match)}
       <div class="read-grid">
         <div>
           <article class="article">
             <div class="article-meta">
               <span class="live">● NEWSROOM</span>
-              <span>MATCHDAY ${esc(match.day)}</span>
+              <span>MATCHDAY ${esc(match.day)} · ${esc((CURRICULUM_UNITS[match.unit] || {}).code || '')}</span>
               <span>${esc(match.date)}</span>
               <span>${esc(match.tag)}</span>
             </div>
@@ -586,10 +751,10 @@ function renderRead(id) {
             <div class="article-body">${paragraphs}</div>
             <div class="read-tip">
               <span class="tip-mark">TIP</span>
-              <div><b>读法：</b>先通读全文抓大意，再点开高亮词看释义、听发音。读懂了再开球，比赛里会遇到同一批词。</div>
+              <div><b>读法：</b>${hasTargets ? '先看上方知识目标，再带着目标词和句型通读。点高亮词看释义、听发音；读懂了再开球，题目会直接检查这些知识。' : '先通读全文抓大意，再点开高亮词看释义、听发音。读懂了再开球。'}</div>
             </div>
             <div class="read-cta">
-              <div class="rc-meta"><b>${questionCount} 道题</b> · ${esc(match.minutes)} · 最高 +${match.xp} XP<br>词义 / 填空 / 理解</div>
+              <div class="rc-meta"><b>${questionCount} 道题</b> · ${targetLine}<br>${esc(match.minutes)} · 最高 +${match.xp} XP</div>
               <a class="btn btn-dark" href="#/match/${esc(match.id)}">开始比赛 <span class="arrow">→</span></a>
             </div>
           </article>
@@ -597,7 +762,7 @@ function renderRead(id) {
         ${glossaryRail(match)}
       </div>
       <div class="mobile-read-bar">
-        <div class="mrb-meta"><b>${questionCount} 道题</b><span>${esc(match.minutes)} · +${match.xp} XP</span></div>
+        <div class="mrb-meta"><b>${questionCount} 道题</b><span>${hasTargets ? '3 高中目标 · ' : ''}${esc(match.minutes)}</span></div>
         <a class="btn btn-primary" href="#/match/${esc(match.id)}">开始比赛 <span class="arrow">→</span></a>
       </div>
     </div>`;
@@ -651,12 +816,12 @@ function renderMatchShell() {
     <div class="wrap match-wrap">
       <div class="match-topbar">
         <button class="quit-btn" type="button" id="quitMatch">← 退出比赛</button>
-        <span class="mt-label">KICK-OFF · ${total} QUESTIONS · 3 LIVES</span>
+        <span class="mt-label">KICK-OFF · ${total} QUESTIONS${matchKnowledge(match).length ? ` · ${matchKnowledge(match).length} TARGETS` : ''}</span>
       </div>
 
       <div class="match-scoreboard">
         <div class="ms-match">
-          <div class="ms-day">MATCHDAY ${esc(match.day)} / ${esc(match.tag)}</div>
+          <div class="ms-day">MATCHDAY ${esc(match.day)} / ${esc((CURRICULUM_UNITS[match.unit] || {}).code || match.tag)} · ${esc(match.tag)}</div>
           <div class="ms-title">${esc(match.title)}</div>
         </div>
         <div class="ms-score" id="msScore">
@@ -682,11 +847,22 @@ function renderMatchShell() {
       <div class="match-grid">
         <div class="q-card" id="qCard"></div>
         <aside class="match-side">
-          <div class="side-card">
+          <div class="side-card map-side">
             <div class="side-head"><b>QUESTION MAP</b><span>答题进度</span></div>
             <div class="side-body"><div class="q-map" id="qMap"></div></div>
           </div>
-          <div class="side-card">
+          <div class="side-card knowledge-side">
+            <div class="side-head"><b>KNOWLEDGE</b><span>本场知识</span></div>
+            <div class="side-body">
+              <div class="side-skills">
+                ${matchKnowledge(match).map(point => `<span class="skill-mini ${domainClass(point.domain)}"><span>${esc(point.domain)}</span>${esc(point.name)}</span>`).join('')}
+                ${matchJunior(match) ? `<span class="skill-mini junior"><span>初中</span>${esc(matchJunior(match).name)}</span>` : ''}
+              </div>
+              <div class="side-skill-note">${matchKnowledge(match).length ? '每道题都对应一个目标；答完看知识提示。' : '自定义新闻赛：系统自动识别核心词，题目以词义和填空为主。'}</div>
+            </div>
+          </div>
+
+          <div class="side-card combo-side">
             <div class="side-head"><b>COMBO</b><span>连击</span></div>
             <div class="side-body">
               <div class="combo-box">
@@ -695,7 +871,7 @@ function renderMatchShell() {
               </div>
             </div>
           </div>
-          <div class="side-card">
+          <div class="side-card report-side">
             <div class="side-head"><b>MATCH REPORT</b><span>原文</span></div>
             <div class="side-body">
               <div class="side-note">卡住了？回看原文找线索，点高亮词还能查释义。</div>
@@ -823,6 +999,8 @@ function showQuestion() {
   const q = quiz.questions[quiz.index];
   const total = quiz.questions.length;
   const typeLabel = { meaning: '词义 · MEANING', cloze: '填空 · CLOZE', reading: '理解 · READING' }[q.type] || 'QUESTION';
+  const skill = knowledgePoint(q.skillId);
+  const skillLabel = skill ? `${skill.level === 'junior' ? '初中 · ' : ''}${skill.domain} · ${skill.name}` : '';
   let body = '';
   if (q.type === 'meaning') {
     body = `<div class="q-prompt">“${esc(q.word)}” 在新闻里是什么意思？</div>
@@ -842,7 +1020,10 @@ function showQuestion() {
     </button>`).join('');
   $('#qCard').innerHTML = `
     <div class="q-head">
-      <span class="q-type">${typeLabel}</span>
+      <div class="q-head-tags">
+        <span class="q-type">${typeLabel}</span>
+        ${skill ? `<span class="q-skill ${skill.level === 'junior' ? 'junior' : domainClass(skill.domain)}">${esc(skillLabel)}</span>` : ''}
+      </div>
       <span class="q-index">Q ${quiz.index + 1} / ${total}</span>
       <div class="q-timer"><span class="q-timer-num" id="timerNum">25s</span></div>
     </div>
@@ -882,6 +1063,7 @@ function handleAnswer(selected, timedOut) {
 
   const q = quiz.questions[quiz.index];
   const isCorrect = selected !== null && selected === q.correctIndex;
+  recordSkill(q.skillId, isCorrect);
   quiz.attempted += 1;
   let gained = 0;
 
@@ -959,6 +1141,7 @@ function showFeedback(quiz, question, isCorrect, timedOut, gained) {
       <div class="fb-main">
         <div class="fb-title">${title}${isCorrect ? ` · +${gained} 分` : ''}</div>
         <div class="fb-text">正确：<b>${esc(question.correctText)}</b> · ${esc(question.explain)}</div>
+        ${knowledgePoint(question.skillId) ? `<div class="fb-skill"><span>${knowledgePoint(question.skillId).level === 'junior' ? '初中衔接' : '本场知识'} · ${esc(knowledgePoint(question.skillId).domain)}</span><b>${esc(knowledgePoint(question.skillId).name)}</b>${question.note ? `<em>${esc(question.note)}</em>` : ''}</div>` : ''}
       </div>
       <div class="fb-actions">
         ${speakText ? `<button class="fb-speak" type="button" data-speak="${esc(speakText)}" aria-label="朗读">▶</button>` : ''}
@@ -1031,6 +1214,7 @@ function finishMatch() {
     stars,
     wrong: quiz.wrong,
     newBadges,
+    knowledge: knowledgeSummary(quiz.match),
     lives: quiz.lives
   };
   state.quiz = null;
@@ -1104,6 +1288,8 @@ function renderResult() {
           </div>
 
           ${newBadges ? `<div class="result-section"><h3>NEW BADGES / 本场新徽章</h3><div class="badge-row">${newBadges}</div></div>` : ''}
+
+          ${result.knowledge && (result.knowledge.hs.length || result.knowledge.junior) ? `<div class="result-section"><h3>KNOWLEDGE / 本场知识</h3><div class="result-skills">${result.knowledge.hs.map(point => `<button class="result-skill ${domainClass(point.domain)}" type="button" data-skill="${esc(point.id)}"><span>${esc(point.domain)}</span><b>${esc(point.name)}</b><i class="us-status ${point.status.key}">${esc(point.status.label)}${point.status.stat.seen ? ` · ${point.status.stat.correct}/${point.status.stat.seen}` : ''}</i></button>`).join('')}${result.knowledge.junior ? `<button class="result-skill junior" type="button" data-skill="${esc(result.knowledge.junior.id)}"><span>初中衔接</span><b>${esc(result.knowledge.junior.name)}</b><i class="us-status ${result.knowledge.junior.status.key}">${esc(result.knowledge.junior.status.label)}${result.knowledge.junior.status.stat.seen ? ` · ${result.knowledge.junior.status.stat.correct}/${result.knowledge.junior.status.stat.seen}` : ''}</i></button>` : ''}</div><p class="result-knowledge-note">新闻只是语料。点知识卡看掌握标准；高中目标至少 2 题、初中衔接 1 题，正确率 80% 以上才算“已掌握”。</p></div>` : ''}
 
           ${wrongItems ? `<div class="result-section"><h3>REVIEW / 错题复盘</h3><div class="wrong-list">${wrongItems}</div></div>` : ''}
         </div>
@@ -1180,6 +1366,55 @@ function wordBank() {
     });
   });
   return Array.from(map.values()).sort((a, b) => a.word.localeCompare(b.word));
+}
+
+function renderSkills() {
+  const hs = highSchoolPoints();
+  const juniors = juniorPoints();
+  const practiced = practicedHighSchoolCount();
+  const mastered = masteredHighSchoolCount();
+  const unitCards = MATCHES.map((match, index) => {
+    const unit = CURRICULUM_UNITS[match.unit];
+    const junior = matchJunior(match);
+    const juniorStatus = junior ? skillStatus(junior.id) : null;
+    const skills = matchKnowledge(match).map(point => {
+      const status = skillStatus(point.id);
+      return `<button class="unit-skill ${domainClass(point.domain)}" type="button" data-skill="${esc(point.id)}">
+        <span class="us-domain">${esc(point.domain)}</span>
+        <b>${esc(point.name)}</b>
+        <i class="us-status ${status.key}">${esc(status.label)}${status.stat.seen ? ` · ${status.stat.pct}%` : ''}</i>
+      </button>`;
+    }).join('');
+    return `
+      <article class="unit-card">
+        <div class="unit-top"><span>MATCHDAY ${esc(match.day)} · ${esc(unit.code)}</span><span>${esc(unit.stage)} · ${esc(unit.book)}</span></div>
+        <h2>${esc(unit.title)}<span>${esc(unit.zh)}</span></h2>
+        <p class="unit-focus">${esc(match.focus)}</p>
+        <div class="unit-skills">${skills}</div>
+        ${junior ? `<div class="unit-junior"><span>初中衔接</span><button type="button" class="junior-link" data-skill="${esc(junior.id)}">${esc(junior.book)} · ${esc(junior.name)}</button><i class="us-status ${juniorStatus.key}">${esc(juniorStatus.label)}${juniorStatus.stat.seen ? ` · ${juniorStatus.stat.pct}%` : ''}</i></div>` : ''}
+        <div class="unit-foot">
+          <span>${match.questions.length} 题 · ${esc(match.minutes)}</span>
+          <a class="btn btn-dark btn-small" href="#/read/${esc(match.id)}">用这场新闻练 →</a>
+        </div>
+      </article>`;
+  }).join('');
+
+  $('#app').innerHTML = `
+    <div class="wrap subpage">
+      <div class="words-head">
+        <h1>KNOWLEDGE MAP<span>高中英语知识地图 · 新闻只是语料</span></h1>
+        <div class="words-count">${hs.length} 个高中目标 · ${juniors.length} 个初中衔接</div>
+      </div>
+      <div class="skill-overview">
+        <div class="so-cell"><span>高中目标</span><b>${hs.length}</b><small>覆盖 6 个教材单元</small></div>
+        <div class="so-cell"><span>已练目标</span><b>${practiced}</b><small>至少做过 1 道题</small></div>
+        <div class="so-cell"><span>已掌握</span><b>${mastered}</b><small>高中 ≥2 题 / 初中 1 题，正确率 80%</small></div>
+        <div class="so-cell"><span>初中衔接</span><b>${juniors.length}</b><small>每场 1 个语法复习点</small></div>
+      </div>
+      <p class="skills-source">知识目标、册次与掌握标准参考 <a href="${esc(KNOWLEDGE_SOURCE.url)}" target="_blank" rel="noopener">${esc(KNOWLEDGE_SOURCE.name)}</a>（${esc(KNOWLEDGE_SOURCE.license)}）。足球新闻、题目与解析为本站原创；点任意知识点可看课标条目和掌握标准。</p>
+      <div class="unit-list">${unitCards}</div>
+    </div>`;
+  updateHud();
 }
 
 function renderWords() {
@@ -1533,6 +1768,11 @@ function bindGlobalEvents() {
     const gloss = event.target.closest('.gloss');
     if (gloss) {
       openWordByWord(gloss.dataset.word);
+      return;
+    }
+    const skillBtn = event.target.closest('[data-skill]');
+    if (skillBtn) {
+      openSkillSheet(skillBtn.dataset.skill);
       return;
     }
     const card = event.target.closest('.word-card');

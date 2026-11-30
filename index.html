@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="MATCHDAY" />
   <meta name="theme-color" content="#0C3B2A" />
-  <meta name="description" content="MATCHDAY ENGLISH：用足球新闻练高中英语。读头条、抢词汇、连击得分，像踢球一样记单词。" />
+  <meta name="description" content="MATCHDAY ENGLISH：用足球新闻练高中英语知识。每场锁定 3 个高中知识目标和 1 个初中衔接点，练词汇、语法和阅读。" />
   <title>MATCHDAY ENGLISH · 足球英语</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23F2EDE1' stroke='%23151A12' stroke-width='4'/%3E%3Cpath d='M32 12l14 10-5 17H23l-5-17z' fill='%230C3B2A'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -20,20 +20,20 @@
 <body data-nav="home">
   <div class="ticker" aria-hidden="true">
     <div class="ticker-track">
-      <span>TEENAGE STRIKER BREAKS THE RECORD</span><i>◆</i>
+      <span>TEENAGE STRIKER STEALS THE SHOW</span><i>◆</i>
       <span>2–0 DOWN · 2–2 AT FULL TIME</span><i>◆</i>
       <span>GOALKEEPER SAVES TWO PENALTIES</span><i>◆</i>
-      <span>NEW COACH · NEW TACTICS</span><i>◆</i>
+      <span>NEW COACH · NEW HABITS</span><i>◆</i>
       <span>THE STADIUM GOES GREEN</span><i>◆</i>
-      <span>VAR DRAMA DIVIDES THE FANS</span><i>◆</i>
-      <span>READ THE NEWS · PLAY THE MATCH · LEARN THE WORDS</span><i>◆</i>
-      <span>TEENAGE STRIKER BREAKS THE RECORD</span><i>◆</i>
+      <span>CAN TECHNOLOGY READ OFFSIDE?</span><i>◆</i>
+      <span>READ THE NEWS · LEARN THE LANGUAGE · PLAY THE MATCH</span><i>◆</i>
+      <span>TEENAGE STRIKER STEALS THE SHOW</span><i>◆</i>
       <span>2–0 DOWN · 2–2 AT FULL TIME</span><i>◆</i>
       <span>GOALKEEPER SAVES TWO PENALTIES</span><i>◆</i>
-      <span>NEW COACH · NEW TACTICS</span><i>◆</i>
+      <span>NEW COACH · NEW HABITS</span><i>◆</i>
       <span>THE STADIUM GOES GREEN</span><i>◆</i>
-      <span>VAR DRAMA DIVIDES THE FANS</span><i>◆</i>
-      <span>READ THE NEWS · PLAY THE MATCH · LEARN THE WORDS</span><i>◆</i>
+      <span>CAN TECHNOLOGY READ OFFSIDE?</span><i>◆</i>
+      <span>READ THE NEWS · LEARN THE LANGUAGE · PLAY THE MATCH</span><i>◆</i>
     </div>
   </div>
 
@@ -53,6 +53,7 @@
     </a>
     <nav class="site-nav" id="siteNav">
       <a href="#/" data-nav="home">赛程</a>
+      <a href="#/skills" data-nav="skills">知识</a>
       <a href="#/words" data-nav="words">词库</a>
       <a href="#/import" data-nav="import">导入新闻</a>
     </nav>
@@ -74,6 +75,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="1"/><path d="M12 4.5v15"/><circle cx="12" cy="12" r="3.2"/></svg>
       <span>赛程</span>
     </a>
+    <a href="#/skills" data-tab="skills">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5.2A2.2 2.2 0 0 1 6.2 3H20v18H6.2A2.2 2.2 0 0 1 4 18.8Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+      <span>知识</span>
+    </a>
     <a href="#/words" data-tab="words">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6.2A2.7 2.7 0 0 1 6.7 3.5H20v17H6.7A2.7 2.7 0 0 1 4 17.8Z"/><path d="M4 18.2a2.7 2.7 0 0 1 2.7-2.7H20"/></svg>
       <span>词库</span>
@@ -86,8 +91,9 @@
 
   <footer class="site-footer">
     <div class="footer-mark">MATCHDAY <span>ENGLISH</span></div>
-    <p>用足球头条练高中英语。新闻为学习用途编写的仿真短文，词汇覆盖高中常见核心词。</p>
+    <p>用足球头条练高中英语知识。新闻为学习用途编写的仿真短文，每场对齐教材单元与知识目标。</p>
     <p class="footer-small">进度保存在本机浏览器 · 建议每天踢一场 · 90' 学习，90' 热爱</p>
+    <p class="footer-small footer-credit">知识目标参考 <a href="https://github.com/xiaoyang111222/cn-math-taxonomy" target="_blank" rel="noopener">cn-math-taxonomy</a>（CC BY-NC 4.0）· 足球新闻、题目与解析为本站原创</p>
   </footer>
 
   <div class="word-sheet" id="wordSheet" hidden role="dialog" aria-modal="true" aria-labelledby="wordSheetTitle"></div>
@@ -96,6 +102,7 @@
   <canvas class="confetti" id="confetti" hidden></canvas>
 
   <noscript><p style="padding:2rem;text-align:center">这个学习游戏需要启用 JavaScript 才能运行。</p></noscript>
+  <script src="curriculum.js"></script>
   <script src="data.js"></script>
   <script src="app.js"></script>
 </body>
