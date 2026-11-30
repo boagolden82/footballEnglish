@@ -608,7 +608,7 @@ function renderHome() {
             <div class="prog-goal"></div>
             <div class="prog-num">90<small>'</small></div>
             <div class="prog-ball">${ballSvg()}</div>
-            <div class="prog-label">THE LEARNING PITCH</div>
+            <div class="prog-label">18 TARGETS</div>
           </div>
           <div class="prog-word">
             <div class="pw-label"><span>WORD OF THE DAY</span><span>今日一词</span></div>
@@ -619,7 +619,7 @@ function renderHome() {
               <button class="pw-speak" type="button" data-speak="${esc(word.word)}" aria-label="朗读 ${esc(word.word)}">▶</button>
             </div>
           </div>
-          <div class="prog-stamp">FREE KICK</div>
+          <div class="prog-stamp">6 MATCHES</div>
         </div>
       </div>
     </section>
