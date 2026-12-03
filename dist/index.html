@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0C3B2A" />
+  <meta name="description" content="MATCHDAY ENGLISH：用足球新闻练高中英语。读头条、抢词汇、连击得分，像踢球一样记单词。" />
+  <title>MATCHDAY ENGLISH · 足球英语</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23F2EDE1' stroke='%23151A12' stroke-width='4'/%3E%3Cpath d='M32 12l14 10-5 17H23l-5-17z' fill='%230C3B2A'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track">
+      <span>TEENAGE STRIKER BREAKS THE RECORD</span><i>◆</i>
+      <span>2–0 DOWN · 2–2 AT FULL TIME</span><i>◆</i>
+      <span>GOALKEEPER SAVES TWO PENALTIES</span><i>◆</i>
+      <span>NEW COACH · NEW TACTICS</span><i>◆</i>
+      <span>THE STADIUM GOES GREEN</span><i>◆</i>
+      <span>VAR DRAMA DIVIDES THE FANS</span><i>◆</i>
+      <span>READ THE NEWS · PLAY THE MATCH · LEARN THE WORDS</span><i>◆</i>
+      <span>TEENAGE STRIKER BREAKS THE RECORD</span><i>◆</i>
+      <span>2–0 DOWN · 2–2 AT FULL TIME</span><i>◆</i>
+      <span>GOALKEEPER SAVES TWO PENALTIES</span><i>◆</i>
+      <span>NEW COACH · NEW TACTICS</span><i>◆</i>
+      <span>THE STADIUM GOES GREEN</span><i>◆</i>
+      <span>VAR DRAMA DIVIDES THE FANS</span><i>◆</i>
+      <span>READ THE NEWS · PLAY THE MATCH · LEARN THE WORDS</span><i>◆</i>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <a class="brand" href="#/" aria-label="MATCHDAY ENGLISH 首页">
+      <svg class="crest" viewBox="0 0 44 48" aria-hidden="true">
+        <path d="M22 2 41 9v14c0 12-8 19-19 23C11 42 3 35 3 23V9Z" fill="#0C3B2A" stroke="#151A12" stroke-width="2.4"/>
+        <path d="M22 5.5 38 11v11.5c0 10-6.5 16.5-16 20-9.5-3.5-16-10-16-20V11Z" fill="none" stroke="#D9F45B" stroke-width="1.2" stroke-dasharray="3 3"/>
+        <circle cx="22" cy="21" r="8.5" fill="#F2EDE1" stroke="#151A12" stroke-width="1.6"/>
+        <path d="m22 14 6 4.2-2.3 7h-7.4L16 18.2Z" fill="#0C3B2A"/>
+        <text x="22" y="42" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="6" fill="#D9F45B" letter-spacing="1">EST.26</text>
+      </svg>
+      <span class="brand-text">
+        <strong>MATCHDAY</strong>
+        <small>足球英语 · FOOTBALL ENGLISH</small>
+      </span>
+    </a>
+    <nav class="site-nav" id="siteNav">
+      <a href="#/" data-nav="home">赛程</a>
+      <a href="#/words" data-nav="words">词库</a>
+      <a href="#/import" data-nav="import">导入新闻</a>
+    </nav>
+    <div class="hud">
+      <div class="hud-chip" title="总经验值">
+        <span>XP</span><b id="hudXp">0</b>
+      </div>
+      <div class="hud-chip" title="连续完成比赛的天数">
+        <span>连续</span><b id="hudStreak">0<i>d</i></b>
+      </div>
+      <button class="sound-btn" id="soundBtn" type="button" aria-label="切换音效" aria-pressed="true">♪</button>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <footer class="site-footer">
+    <div class="footer-mark">MATCHDAY <span>ENGLISH</span></div>
+    <p>用足球头条练高中英语。新闻为学习用途编写的仿真短文，词汇覆盖高中常见核心词。</p>
+    <p class="footer-small">进度保存在本机浏览器 · 建议每天踢一场 · 90' 学习，90' 热爱</p>
+  </footer>
+
+  <div class="word-sheet" id="wordSheet" hidden role="dialog" aria-modal="true" aria-labelledby="wordSheetTitle"></div>
+  <div class="confirm-wrap" id="confirmWrap" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <canvas class="confetti" id="confetti" hidden></canvas>
+
+  <noscript><p style="padding:2rem;text-align:center">这个学习游戏需要启用 JavaScript 才能运行。</p></noscript>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
